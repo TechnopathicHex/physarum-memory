@@ -12,6 +12,7 @@ Tests a 200-document synthetic corpus with deliberate super-hub pollution
 from __future__ import annotations
 
 import re
+import sys
 import time
 from typing import Dict, List, Set, Tuple
 
@@ -254,6 +255,33 @@ def evaluate():
     for name in engines:
         lat_row += f" | {latencies[name]:8.3f} ms "
     print(lat_row)
+
+    if "--strict" in sys.argv[1:]:
+        print("\n=== Strict v3 Checks (Isolated Short Acronyms + Disjoint Trail Bridging) ===")
+        isolated_short = [
+            ("sqk", "D13"),
+            ("jtw", "D14"),
+            ("aoi", "D15"),
+            ("dnb", "D16"),
+            ("ssg", "D17"),
+            ("tlz", "D18"),
+            ("gpy", "D19"),
+            ("tco", "D20"),
+            ("clo", "D21"),
+        ]
+        iso_ok = 0
+        for q, exp in isolated_short:
+            hits = [h.doc_id for h in v2.search(q, top_k=5)]
+            if exp in hits:
+                iso_ok += 1
+        print(f"Isolated 3-char acronym typos (no helper word): {iso_ok}/{len(isolated_short)}")
+
+        # Disjoint trail test: D09 (Karnoffel) <-> D30 (WASM sandbox) share zero rare terms
+        before = [h.doc_id for h in v2.search("Karnoffel Bavarian", top_k=5)]
+        v2.reinforce_trail("D09", "D30", amount=0.9)
+        after = [h.doc_id for h in v2.search("Karnoffel Bavarian", top_k=5)]
+        trail_ok = ("D30" not in before) and ("D30" in after)
+        print(f"Disjoint trail bridge (D09 -> D30): {'PASS' if trail_ok else 'FAIL'}")
 
 
 if __name__ == "__main__":
